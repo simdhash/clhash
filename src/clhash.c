@@ -528,16 +528,20 @@ static inline void xorshift128plus_init(uint64_t key1, uint64_t key2, xorshift12
 }
 
 
-/*
-Return a new 64-bit random number
-*/
-uint64_t xorshift128plus(xorshift128plus_key_t * key) {
+static inline uint64_t xorshift128plus_step(xorshift128plus_key_t * key) {
     uint64_t s1 = key->part1;
     const uint64_t s0 = key->part2;
     key->part1 = s0;
     s1 ^= s1 << 23; // a
     key->part2 = s1 ^ s0 ^ (s1 >> 18) ^ (s0 >> 5); // b, c
     return key->part2 + s0;
+}
+
+/*
+Return a new 64-bit random number
+*/
+uint64_t xorshift128plus(xorshift128plus_key_t * key) {
+    return xorshift128plus_step(key);
 }
 
 void * get_random_key_for_clhash(uint64_t seed1, uint64_t seed2) {
@@ -554,11 +558,11 @@ void * get_random_key_for_clhash(uint64_t seed1, uint64_t seed2) {
     assert(((uintptr_t)answer & 15) == 0);
     uint64_t * a64 = (uint64_t *) answer;
     for(uint32_t i = 0; i < RANDOM_64BITWORDS_NEEDED_FOR_CLHASH; ++i) {
-        a64[i] =  xorshift128plus(&k);
+        a64[i] = xorshift128plus_step(&k);
     }
     while((a64[128]==0) && (a64[129]==1)) {
-        a64[128] =  xorshift128plus(&k);
-        a64[129] =  xorshift128plus(&k);
+        a64[128] = xorshift128plus_step(&k);
+        a64[129] = xorshift128plus_step(&k);
     }
     return answer;
 
